@@ -30,6 +30,55 @@ function formatMs(ms) {
   return `${(ms / 1000).toFixed(1)} s`;
 }
 
+const METADATA_FILES = ['description.html', 'images.json', 'product.json'];
+
+function getProductDirs(file, inputDir, outputDir) {
+  const absoluteInput = path.resolve(inputDir);
+  const absoluteFile = path.resolve(file);
+  const relative = path.relative(absoluteInput, absoluteFile);
+  const segments = relative.split(path.sep);
+  const idx = segments.findIndex((s) => s === 'product' || s === 'info');
+  const prefix = idx > 0 ? segments.slice(0, idx) : [];
+  return {
+    srcDir: path.join(absoluteInput, ...prefix),
+    destDir: path.join(path.resolve(outputDir), ...prefix),
+  };
+}
+
+function copyMetadataFiles({ srcDir, destDir, overwrite, skipExisting, logger }) {
+  try {
+    fs.mkdirSync(destDir, { recursive: true });
+  } catch (_err) {
+    // Directory creation must not crash the pipeline.
+  }
+  for (const name of METADATA_FILES) {
+    const src = path.join(srcDir, name);
+    const dest = path.join(destDir, name);
+    if (!fs.existsSync(src)) {
+      if (logger && typeof logger.warn === 'function') {
+        logger.warn(`SKIP (missing metadata): ${src}`);
+      }
+      continue;
+    }
+    if (fs.existsSync(dest) && !overwrite) {
+      if (logger && typeof logger.info === 'function') {
+        logger.info(`SKIP (exists): ${src} -> ${dest}`);
+      }
+      continue;
+    }
+    try {
+      fs.copyFileSync(src, dest);
+      if (logger && typeof logger.info === 'function') {
+        logger.info(`COPIED: ${src} -> ${dest}`);
+      }
+    } catch (err) {
+      if (logger && typeof logger.warn === 'function') {
+        logger.warn(`FAIL (metadata copy): ${src} -> ${dest}: ${err && err.message ? err.message : err}`);
+      }
+    }
+  }
+}
+
 async function processOne({ file, sourceFile, category, outputPath: providedOutputPath, config, logger, stats }) {
   const inputDir = config.paths.input;
   const outputDir = config.paths.output;
@@ -39,6 +88,15 @@ async function processOne({ file, sourceFile, category, outputPath: providedOutp
   const cat = category || 'product';
   const removeBackgroundEnabled = (config.processing && config.processing[cat] && config.processing[cat].remove_background) !== false
     && config.background_removal.enabled;
+
+  const { srcDir: productInputDir, destDir: productOutputDir } = getProductDirs(source, config.paths.input, config.paths.output);
+  copyMetadataFiles({
+    srcDir: productInputDir,
+    destDir: productOutputDir,
+    overwrite: config.execution.overwrite,
+    skipExisting: config.execution.skip_existing,
+    logger,
+  });
 
   if (config.execution.skip_existing && fs.existsSync(outputPath) && !config.execution.overwrite) {
     logger.info(`SKIP (exists): ${file} -> ${outputPath}`);
@@ -245,5 +303,14 @@ if (require.main === module) {
     process.exit(1);
   });
 } else {
-  module.exports = { processOne, parseArgs };
+  module.exports = {
+    processOne,
+    parseArgs,
+    getProductDirs,
+    copyMetadataFiles,
+    METADATA_FILES,
+    copyProductFiles: copyMetadataFiles,
+    copyProductMetadata: copyMetadataFiles,
+    copyAuxiliaryFiles: copyMetadataFiles,
+  };
 }
