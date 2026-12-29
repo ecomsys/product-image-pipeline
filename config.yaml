@@ -1,0 +1,54 @@
+paths:
+  input: "./input"
+  output: "./output"
+  models: "./models"
+  logs: "./logs"
+
+files:
+  extensions:
+    - ".jpg"
+    - ".jpeg"
+    - ".png"
+    - ".webp"
+    - ".tiff"
+    - ".tif"
+  recursive: true
+
+processing:
+  product:
+    remove_background: true
+    normalize_visible_object: true
+    target_visible_height_ratio: 0.80
+  info:
+    remove_background: false
+    preserve_composition: true
+
+background_removal:
+  enabled: true
+  model: "birefnet-lite-512"
+  alpha_threshold: 8
+  refine_edges: true
+
+geometry:
+  trim_transparent: true
+  trim_padding: 20
+  target_visible_height: 900
+  canvas_width: 1000
+  canvas_height: 1000
+  alignment_horizontal: "center"
+  alignment_vertical: "center"
+  preserve_aspect_ratio: true
+  extra_margin: 0
+
+export:
+  format: "webp"
+  quality: 95
+  lossless: false
+  preserve_alpha: true
+
+execution:
+  concurrency: 1
+  overwrite: false
+  skip_existing: true
+  stop_on_error: false
+  dry_run: false
